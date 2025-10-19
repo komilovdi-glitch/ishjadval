@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8" />
+  <title>Ishchilar Haftalik Tizimi</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #f3f3f3;
+      padding: 20px;
+      zoom: 1.2;
+    }
+    h1 {
+      text-align: center;
+      color: #333;
+      font-size: 28px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      background: white;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+      font-size: 16px;
+    }
+    th, td {
+      border: 1px solid #ccc;
+      padding: 10px;
+      text-align: center;
+      vertical-align: top;
+    }
+    th {
+      background: #1976d2;
+      color: white;
+    }
+    button {
+      padding: 8px 15px;
+      background: #4CAF50;
+      color: white;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 16px;
+      margin: 3px;
+    }
+    button:hover {
+      background: #388E3C;
+    }
+    .clear-btn {
+      background: #e53935;
+    }
+    .clear-btn:hover {
+      background: #c62828;
+    }
+    .summary {
+      margin-top: 25px;
+      font-size: 20px;
+      font-weight: bold;
+      color: #333;
+      background: #fff;
+      padding: 20px;
+      border-radius: 8px;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+    }
+    select, input[type="time"], input[type="checkbox"] {
+      padding: 5px;
+      margin: 3px 0;
+    }
+    label {
+      font-size: 14px;
+    }
+    .boshqaIshlarList {
+      margin-top: 5px;
+      font-size: 14px;
+      color: #444;
+    }
+  </style>
+</head>
+<body>
+
+  <h1>Ishchilar Haftalik Hisob Tizimi</h1>
+  <table id="workTable">
+    <thead>
+      <tr>
+        <th>Ishchi</th>
+        <th>Dushanba</th>
+        <th>Seshanba</th>
+        <th>Chorshanba</th>
+        <th>Payshanba</th>
+        <th>Juma</th>
+        <th>Shanba</th>
+        <th>Yakshanba</th>
+      </tr>
+    </thead>
+    <tbody id="tableBody"></tbody>
+  </table>
+
+  <div style="margin-top:25px;">
+    <button onclick="hisobla()">📊 Haftalik Hisobni Chiqarish</button>
+    <button class="clear-btn" onclick="clearAll()">🧹 Tozalash</button>
+  </div>
+
+  <div id="natija" class="summary"></div>
+
+  <script>
+    const ishchilar = ["Abubakir", "Ozodbek", "Muhammad Rasul"];
+    const kunlar = ["Dushanba", "Seshanba", "Chorshanba", "Payshanba", "Juma", "Shanba", "Yakshanba"];
+
+    const ishVariantlar = {
+      "polik": 70000,
+      "potolok": 50000,
+      "chexol kiygazish": 60000,
+      "tikish": 50000,
+      "komplekt": 120000
+    };
+
+    const malumotlar = {};
+
+    const tbody = document.getElementById("tableBody");
+
+    ishchilar.forEach(ishchi => {
+      const tr = document.createElement("tr");
+      const tdIshchi = document.createElement("td");
+      tdIshchi.textContent = ishchi;
+      tr.appendChild(tdIshchi);
+
+      malumotlar[ishchi] = {};
+
+      kunlar.forEach(kun => {
+        malumotlar[ishchi][kun] = { ishlar: [], boshqa: [], summa: 0, soat: 0 };
+
+        const td = document.createElement("td");
+        td.innerHTML = `
+          <div>
+            <label>Keldi:</label><br>
+            <input type="time" id="${ishchi}_${kun}_start" onchange="hisoblaSoat('${ishchi}','${kun}')"><br>
+            <label>Ketdi:</label><br>
+            <input type="time" id="${ishchi}_${kun}_end" onchange="hisoblaSoat('${ishchi}','${kun}')"><br><br>
+
+            <div id="${ishchi}_${kun}_tasksArea">
+              ${Object.keys(ishVariantlar).map(ish =>
+                `<label><input type='checkbox' value='${ish}' onchange="addTask('${ishchi}','${kun}','${ish}')"> ${ish}</label><br>`
+              ).join('')}
+            </div>
+
+            <button onclick="boshqaIshQosh('${ishchi}','${kun}')">➕ Boshqa ishlar</button>
+            <div id="${ishchi}_${kun}_boshqaList" class="boshqaIshlarList"></div>
+
+            <hr>
+            <strong>Summa: <span id="${ishchi}_${kun}_sum">0</span> so'm</strong><br>
+            <strong>Soat: <span id="${ishchi}_${kun}_hours">0</span> soat</strong>
+          </div>
+        `;
+        tr.appendChild(td);
+      });
+
+      tbody.appendChild(tr);
+    });
+
+    function addTask(ishchi, kun, variant) {
+      const checked = document.querySelector(`#${ishchi}_${kun}_tasksArea input[value='${variant}']`)?.checked;
+      const ishlar = malumotlar[ishchi][kun].ishlar;
+      if (checked) {
+        if (!ishlar.includes(variant)) ishlar.push(variant);
+      } else {
+        const index = ishlar.indexOf(variant);
+        if (index > -1) ishlar.splice(index, 1);
+      }
+      yangilashSumma(ishchi, kun);
+    }
+
+    // 🔧 Tuzatildi: vaqt kiritilmasa ham soat nol bo‘lsin, lekin hisobga ta’sir qilmasin
+    function hisoblaSoat(ishchi, kun) {
+      const start = document.getElementById(`${ishchi}_${kun}_start`).value;
+      const end = document.getElementById(`${ishchi}_${kun}_end`).value;
+      if (start && end) {
+        const startTime = new Date(`1970-01-01T${start}:00`);
+        const endTime = new Date(`1970-01-01T${end}:00`);
+        let diff = (endTime - startTime) / (1000 * 60 * 60);
+        if (diff < 0) diff = 0;
+        malumotlar[ishchi][kun].soat = diff;
+        document.getElementById(`${ishchi}_${kun}_hours`).textContent = diff.toFixed(1);
+      } else {
+        // vaqt kiritilmagan bo‘lsa, 0 soat
+        malumotlar[ishchi][kun].soat = 0;
+        document.getElementById(`${ishchi}_${kun}_hours`).textContent = "0";
+      }
+    }
+
+    function boshqaIshQosh(ishchi, kun) {
+      const nom = prompt("Boshqa ish nomini kiriting:");
+      if (!nom) return;
+      const summa = parseFloat(prompt("Bu ish uchun summa (so'mda):"));
+      if (isNaN(summa) || summa <= 0) return alert("Summani to'g'ri kiriting!");
+
+      malumotlar[ishchi][kun].boshqa.push({ nom, summa });
+
+      const listDiv = document.getElementById(`${ishchi}_${kun}_boshqaList`);
+      const p = document.createElement("p");
+      p.textContent = `${nom} — ${summa.toLocaleString()} so'm`;
+      listDiv.appendChild(p);
+
+      yangilashSumma(ishchi, kun);
+    }
+
+    function yangilashSumma(ishchi, kun) {
+      const ishlar = malumotlar[ishchi][kun].ishlar;
+      const boshqa = malumotlar[ishchi][kun].boshqa;
+      const totalIsh = ishlar.reduce((a,b)=>a + ishVariantlar[b], 0);
+      const totalBoshqa = boshqa.reduce((a,b)=>a + b.summa, 0);
+      const total = totalIsh + totalBoshqa;
+      malumotlar[ishchi][kun].summa = total;
+      document.getElementById(`${ishchi}_${kun}_sum`).textContent = total.toLocaleString();
+    }
+
+    function hisobla() {
+      let natija = "";
+      ishchilar.forEach(ishchi => {
+        let jamiSum = 0;
+        let jamiSoat = 0;
+        kunlar.forEach(kun => {
+          jamiSum += malumotlar[ishchi][kun].summa;
+          jamiSoat += malumotlar[ishchi][kun].soat;
+        });
+        natija += `${ishchi} — ${jamiSum.toLocaleString()} so'm | ${jamiSoat.toFixed(1)} soat<br>`;
+      });
+      document.getElementById("natija").innerHTML = natija;
+    }
+
+    function clearAll() {
+      if (!confirm("Barcha ma'lumotlarni tozalamoqchimisiz?")) return;
+
+      ishchilar.forEach(ishchi => {
+        kunlar.forEach(kun => {
+          malumotlar[ishchi][kun] = { ishlar: [], boshqa: [], summa: 0, soat: 0 };
+
+          document.getElementById(`${ishchi}_${kun}_start`).value = "";
+          document.getElementById(`${ishchi}_${kun}_end`).value = "";
+          document.querySelectorAll(`#${ishchi}_${kun}_tasksArea input[type='checkbox']`).forEach(ch => ch.checked = false);
+          document.getElementById(`${ishchi}_${kun}_boshqaList`).innerHTML = "";
+          document.getElementById(`${ishchi}_${kun}_sum`).textContent = "0";
+          document.getElementById(`${ishchi}_${kun}_hours`).textContent = "0";
+        });
+      });
+
+      document.getElementById("natija").innerHTML = "";
+    }
+  </script>
+
+</body>
+</html>
+
